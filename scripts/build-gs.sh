@@ -74,8 +74,9 @@ export PKG_CONFIG_PATH="$STATIC_DIR/lib/pkgconfig"
 # - freetype needs: libpng, libbz2
 # - fontconfig needs: libintl (gettext), libexpat
 # - libtiff needs: libzstd, liblzma (xz)
+# - libintl needs: CoreFoundation (for language preferences on macOS)
 # - various libs need: libz (system)
-export LIBS="-lpng16 -lbz2 -lintl -lzstd -llzma -lz -lbrotlidec -lbrotlicommon"
+export LIBS="-lpng16 -lbz2 -lintl -lzstd -llzma -lz -lbrotlidec -lbrotlicommon -framework CoreFoundation"
 
 # Disable dynamic library search paths that could pull in .dylib
 export DYLD_LIBRARY_PATH=""

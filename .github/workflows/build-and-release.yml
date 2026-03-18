@@ -17,9 +17,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-14    # arm64 (Apple Silicon)
+          - runner: macos-15    # arm64 (Apple Silicon)
             arch: arm64
-          - runner: macos-13    # x86_64 (Intel)
+          - runner: macos-15-intel    # x86_64 (Intel)
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -28,7 +28,7 @@ jobs:
       - name: Install build dependencies
         run: |
           brew install pkgconf fontconfig freetype jbig2dec jpeg-turbo \
-            libpng libtiff little-cms2 openjpeg libidn
+            libpng libtiff little-cms2 openjpeg libidn bzip2
 
       - name: Build Ghostscript
         run: |
@@ -70,7 +70,7 @@ jobs:
 
   merge-and-release:
     needs: build
-    runs-on: macos-14
+    runs-on: macos-15
     permissions:
       contents: write
     steps:

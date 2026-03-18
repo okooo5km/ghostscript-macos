@@ -40,7 +40,7 @@ STATIC_DIR="$WORKDIR/static-deps"
 mkdir -p "$STATIC_DIR/lib" "$STATIC_DIR/include" "$STATIC_DIR/lib/pkgconfig"
 
 CORE_DEPS="jbig2dec libtiff libpng jpeg-turbo little-cms2 libidn fontconfig freetype openjpeg"
-TRANS_DEPS="gettext zstd xz brotli pcre2"
+TRANS_DEPS="gettext zstd xz brotli pcre2 bzip2"
 
 for pkg in $CORE_DEPS $TRANS_DEPS; do
     PKG_DIR="$HOMEBREW_PREFIX/opt/$pkg"
@@ -69,6 +69,13 @@ export LDFLAGS="-L$STATIC_DIR/lib"
 export CFLAGS="-O2 -I$STATIC_DIR/include"
 export CPPFLAGS="-I$STATIC_DIR/include"
 export PKG_CONFIG_PATH="$STATIC_DIR/lib/pkgconfig"
+
+# Explicit transitive dependency libs for static linking:
+# - freetype needs: libpng, libbz2
+# - fontconfig needs: libintl (gettext), libexpat
+# - libtiff needs: libzstd, liblzma (xz)
+# - various libs need: libz (system)
+export LIBS="-lpng16 -lbz2 -lintl -lzstd -llzma -lz -lbrotlidec -lbrotlicommon"
 
 # Disable dynamic library search paths that could pull in .dylib
 export DYLD_LIBRARY_PATH=""

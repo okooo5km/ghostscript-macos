@@ -1,0 +1,172 @@
+name: Build and Release Ghostscript
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Ghostscript version'
+        default: '10.06.0'
+  push:
+    tags: ['v*']
+
+env:
+  GS_VERSION: '10.06.0'
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-14    # arm64 (Apple Silicon)
+            arch: arm64
+          - runner: macos-13    # x86_64 (Intel)
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew install pkgconf fontconfig freetype jbig2dec jpeg-turbo \
+            libpng libtiff little-cms2 openjpeg libidn
+
+      - name: Build Ghostscript
+        run: |
+          chmod +x scripts/build-gs.sh
+          bash scripts/build-gs.sh
+
+      - name: Verify binary architecture
+        run: |
+          ARCH=$(file build/install/bin/gs)
+          echo "$ARCH"
+          if [[ "$ARCH" != *"${{ matrix.arch }}"* ]]; then
+            echo "ERROR: Binary architecture mismatch!"
+            exit 1
+          fi
+
+      - name: Check dynamic dependencies
+        run: |
+          echo "--- Checking that only system libs are linked ---"
+          DEPS=$(otool -L build/install/bin/gs | tail -n +2 | awk '{print $1}')
+          echo "$DEPS"
+          for dep in $DEPS; do
+            case "$dep" in
+              /usr/lib/*|/System/*) ;;  # System libs are OK
+              *) echo "ERROR: Non-system dependency found: $dep"; exit 1 ;;
+            esac
+          done
+          echo "All dependencies are system libraries. OK!"
+
+      - name: Prepare artifact
+        run: |
+          mkdir -p artifact/bin artifact/share
+          cp build/install/bin/gs artifact/bin/
+          cp -R build/install/share/ghostscript artifact/share/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gs-${{ matrix.arch }}
+          path: artifact/
+
+  merge-and-release:
+    needs: build
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+
+      - name: Create universal binary
+        run: |
+          mkdir -p ghostscript
+
+          # Merge arm64 and x86_64 binaries into universal
+          lipo -create gs-arm64/bin/gs gs-x86_64/bin/gs -output ghostscript/gs
+          chmod 755 ghostscript/gs
+          strip ghostscript/gs
+          codesign --force --sign - ghostscript/gs
+
+          # Verify universal binary
+          echo "--- Universal binary info ---"
+          file ghostscript/gs
+          lipo -info ghostscript/gs
+          echo ""
+          echo "--- Dynamic dependencies ---"
+          otool -L ghostscript/gs
+
+      - name: Assemble resources
+        run: |
+          # Resources are architecture-independent, take from either build
+          cp -R gs-arm64/share/ghostscript ghostscript/share/ghostscript
+
+          # Download standard PostScript fonts (GPL licensed)
+          curl -L -o gs-fonts.tar.gz \
+            "https://downloads.sourceforge.net/project/gs-fonts/gs-fonts/8.11%20%28base%2035%2C%20GPL%29/ghostscript-fonts-std-8.11.tar.gz"
+          tar xf gs-fonts.tar.gz
+          mv fonts ghostscript/share/ghostscript/fonts
+
+          # Copy license files
+          cp LICENSE ghostscript/
+          cp NOTICE ghostscript/
+
+          echo "--- Archive contents ---"
+          find ghostscript -type f | head -50
+          echo "..."
+          echo "Total files: $(find ghostscript -type f | wc -l)"
+          echo "Total size: $(du -sh ghostscript | cut -f1)"
+
+      - name: Test binary
+        run: |
+          echo "--- Testing Ghostscript startup ---"
+          echo "quit" | ./ghostscript/gs -dBATCH -dNOPAUSE -q \
+            -I./ghostscript/share/ghostscript/${{ env.GS_VERSION }}/Resource/Init
+          echo "Ghostscript startup test passed!"
+
+      - name: Package
+        run: |
+          tar -cJf ghostscript-${{ env.GS_VERSION }}-universal.tar.xz ghostscript/
+          echo "--- Package info ---"
+          ls -lh ghostscript-${{ env.GS_VERSION }}-universal.tar.xz
+          shasum -a 256 ghostscript-${{ env.GS_VERSION }}-universal.tar.xz
+
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA256=$(shasum -a 256 ghostscript-${{ env.GS_VERSION }}-universal.tar.xz | awk '{print $1}')
+          gh release create "${{ github.ref_name }}" \
+            ghostscript-${{ env.GS_VERSION }}-universal.tar.xz \
+            --title "Ghostscript ${{ env.GS_VERSION }} Universal Binary for macOS" \
+            --notes "$(cat <<EOF
+          ## Ghostscript ${{ env.GS_VERSION }} — macOS Universal Binary
+
+          Pre-built universal binary (arm64 + x86_64) of Ghostscript ${{ env.GS_VERSION }} for macOS.
+
+          ### Contents
+          - \`gs\` universal binary with all non-system dependencies statically linked
+          - Ghostscript Resource files (Init, Font, CMap, ICC profiles)
+          - Standard PostScript fonts (GPL)
+
+          ### Usage
+          \`\`\`bash
+          tar xf ghostscript-${{ env.GS_VERSION }}-universal.tar.xz
+          ./ghostscript/gs -dBATCH -dNOPAUSE -sDEVICE=pdfwrite \\
+            -I./ghostscript/share/ghostscript/${{ env.GS_VERSION }}/Resource/Init \\
+            -sOutputFile=output.pdf input.pdf
+          \`\`\`
+
+          ### Verification
+          - SHA-256: \`${SHA256}\`
+          - Only system libraries linked (libz, libSystem, libiconv, libc++, libexpat)
+          - Built from [Ghostscript source](https://ghostscript.com/) under AGPL-3.0
+
+          ### Excluded dependencies (not needed for PDF compression)
+          - tesseract (OCR)
+          - leptonica (image processing for OCR)
+          - libarchive (archive handling)
+          EOF
+          )"

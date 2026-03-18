@@ -1,0 +1,59 @@
+NOTICE — Third-Party Licenses
+==============================
+
+This distribution contains a statically linked build of Ghostscript and
+includes code from the following third-party libraries:
+
+Ghostscript
+  License: AGPL-3.0
+  Source:  https://ghostscript.com/
+  Repo:   https://github.com/ArtifexSoftware/ghostpdl-downloads
+
+jbig2dec
+  License: AGPL-3.0
+  Source:  https://jbig2dec.com/
+
+libtiff
+  License: BSD-like (libtiff license)
+  Source:  http://www.libtiff.org/
+
+libpng
+  License: PNG Reference Library License (BSD-like)
+  Source:  http://www.libpng.org/
+
+libjpeg-turbo
+  License: BSD-3-Clause / IJG License
+  Source:  https://libjpeg-turbo.org/
+
+Little CMS 2 (lcms2)
+  License: MIT
+  Source:  https://www.littlecms.com/
+
+fontconfig
+  License: MIT (Historical Permission Notice and Disclaimer)
+  Source:  https://www.freedesktop.org/wiki/Software/fontconfig/
+
+FreeType
+  License: FreeType License (FTL) or GPL-2.0-or-later
+  Source:  https://freetype.org/
+
+OpenJPEG
+  License: BSD-2-Clause
+  Source:  https://www.openjpeg.org/
+
+libidn
+  License: LGPL-2.1-or-later
+  Source:  https://www.gnu.org/software/libidn/
+
+Standard PostScript Fonts
+  License: GPL-2.0-or-later (URW fonts)
+  Source:  https://sourceforge.net/projects/gs-fonts/
+
+---
+
+All original Ghostscript source code is available at:
+https://github.com/ArtifexSoftware/ghostpdl-downloads
+
+This redistribution complies with the AGPL-3.0 license requirements.
+The complete source code used to build this binary can be obtained by
+following the build instructions in the README.md file.

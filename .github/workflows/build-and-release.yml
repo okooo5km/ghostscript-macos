@@ -23,12 +23,13 @@ jobs:
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install build dependencies
         run: |
           brew install pkgconf fontconfig freetype jbig2dec jpeg-turbo \
-            libpng libtiff little-cms2 openjpeg libidn bzip2
+            libpng libtiff little-cms2 openjpeg libidn bzip2 2>&1 | \
+            grep -v "already installed" || true
 
       - name: Build Ghostscript
         run: |
@@ -63,7 +64,7 @@ jobs:
           cp build/install/bin/gs artifact/bin/
           cp -R build/install/share/ghostscript artifact/share/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gs-${{ matrix.arch }}
           path: artifact/
@@ -74,10 +75,10 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
 
       - name: Create universal binary
         run: |
@@ -100,6 +101,7 @@ jobs:
       - name: Assemble resources
         run: |
           # Resources are architecture-independent, take from either build
+          mkdir -p ghostscript/share
           cp -R gs-arm64/share/ghostscript ghostscript/share/ghostscript
 
           # Download standard PostScript fonts (GPL licensed)
